@@ -1,114 +1,114 @@
 # canvas-reminders
 
-Automatically add your **Canvas** assignments, quizzes and exam announcements to **macOS Reminders and Calendar**.
+**Canvas** ödevlerini, quizlerini ve sınav duyurularını otomatik olarak **macOS Anımsatıcılar ve Takvim** uygulamalarına ekler.
 
-Everything runs on your own Mac and talks only to your own Canvas. No server, no third-party service, no dependencies (Python standard library only).
+Her şey kendi Mac'inde çalışır ve sadece kendi Canvas'ınla konuşur. Sunucu yok, üçüncü taraf servis yok, bağımlılık yok (sadece Python standart kütüphanesi).
 
-## What it does
+## Ne yapar?
 
-- Reads your upcoming assignments, quizzes and discussions from the Canvas planner and adds each one as a reminder (due date set) and a calendar event.
-- **Reads announcements too.** When a teacher writes "Quiz this Friday at 10:30" or "Midterm exam on December 18", it finds the event, works out the date, and adds it.
-- If an announcement mentions a quiz/exam/deadline but gives no usable date, you still get a reminder (without a due date) linking to the announcement, so nothing slips through.
-- Skips assignments you already submitted, announcements that say *cancelled / postponed*, and dates that already passed.
-- Never adds the same item twice (local SQLite file at `~/.canvas_sync.db`).
+- Canvas planlayıcısındaki yaklaşan ödevleri, quizleri ve tartışmaları okur. Her birini bitiş tarihiyle bir hatırlatıcı ve bir takvim etkinliği olarak ekler.
+- **Duyuruları da okur.** Hoca "Quiz this Friday at 10:30" ya da "Midterm exam on December 18" yazdığında etkinliği bulur, tarihi hesaplar ve ekler.
+- Duyuru bir quiz/sınav/son tarihten bahsediyor ama kullanılabilir bir tarih vermiyorsa, duyuruya bağlantı veren (tarihsiz) bir hatırlatıcı bırakır. Böylece hiçbir şey gözden kaçmaz.
+- Teslim ettiğin ödevleri, *cancelled / postponed* (iptal / ertelendi) yazan duyuruları ve geçmiş tarihleri atlar.
+- Aynı şeyi iki kez eklemez (yerel SQLite dosyası: `~/.canvas_sync.db`).
 
-## Requirements
+## Gereksinimler
 
-- macOS with Python 3.9 or newer (`python3 --version`)
-- A Canvas account and permission to create an access token (a few universities disable this)
+- Python 3.9 veya üzeri olan bir macOS (`python3 --version`)
+- Bir Canvas hesabı ve erişim token'ı oluşturma izni (bazı üniversiteler bunu kapatır)
 
-## Quick start
+## Hızlı başlangıç
 
 ```bash
-git clone https://github.com/<your-username>/canvas-reminders.git ~/canvas-reminders
+git clone https://github.com/ZeynepSudeOgan/canvas-reminders.git ~/canvas-reminders
 cd ~/canvas-reminders
 ./install.sh
 ```
 
-The installer asks for your Canvas URL and token, stores the token in the **macOS Keychain**, runs a dry run to check the connection, and installs a background job that syncs every 15 minutes.
+Kurulum scripti Canvas adresini ve token'ı sorar, token'ı **macOS Anahtar Zinciri'ne (Keychain)** kaydeder, bağlantıyı kuru çalıştırmayla (dry run) test eder ve her 15 dakikada bir senkronize eden bir arka plan işi kurar.
 
-Create the token in Canvas under **Account → Settings → Approved Integrations → New Access Token**.
+Token'ı Canvas'ta şuradan oluştur: **Account → Settings → Approved Integrations → New Access Token**.
 
-Keep the folder out of Downloads, Desktop and Documents: background jobs cannot read those without extra permissions.
+Klasörü Downloads, Desktop ve Documents dışında tut. Arka plan işleri ekstra izin olmadan bu klasörleri okuyamaz.
 
-### Try it by hand first
+### Önce elle dene
 
 ```bash
 export CANVAS_URL=https://canvas.university.edu
-export CANVAS_TOKEN=...                  # or store it in the Keychain, see below
-python3 canvas_sync.py --dry-run         # prints what it would add, changes nothing
-python3 canvas_sync.py                   # actually adds
+export CANVAS_TOKEN=...                  # ya da Keychain'e koy, aşağıya bak
+python3 canvas_sync.py --dry-run         # neyi ekleyeceğini yazdırır, hiçbir şeyi değiştirmez
+python3 canvas_sync.py                   # gerçekten ekler
 ```
 
-The token is read from `CANVAS_TOKEN` if set, otherwise from the Keychain item `canvas_sync`:
+Token önce `CANVAS_TOKEN` değişkeninden, tanımlı değilse Keychain'deki `canvas_sync` kaydından okunur:
 
 ```bash
-security add-generic-password -a "$USER" -s canvas_sync -w   # prompts for the token
+security add-generic-password -a "$USER" -s canvas_sync -w   # token'ı sorar
 ```
 
-## How announcement detection works
+## Duyuru tespiti nasıl çalışır?
 
-Only English. For each announcement from the last 7 days it looks for these words: `quiz`, `midterm`, `final exam`, `exam`, `test`, `presentation`, `demo / defense / viva`, `deadline`, `due`, `submit / submission`.
+Sadece İngilizce. Son 7 günün her duyurusunda şu kelimeleri arar: `quiz`, `midterm`, `final exam`, `exam`, `test`, `presentation`, `demo / defense / viva`, `deadline`, `due`, `submit / submission`.
 
-Dates are resolved relative to the day the announcement was **posted**:
+Tarihler, duyurunun **yayınlandığı güne göre** hesaplanır:
 
-| Text | Result (posted Thu 10 Dec 2026) |
+| Metin | Sonuç (Perşembe 10 Aralık 2026'da yayınlandıysa) |
 |---|---|
-| "Quiz on Friday" | Fri 11 Dec, all day |
-| "Quiz this Friday at 10:30" | Fri 11 Dec, 10:30 |
-| "Midterm next Monday, 14:00" | Mon 14 Dec, 14:00 |
-| "Final exam is on December 28 at 2 pm" | Mon 28 Dec, 14:00 |
-| "Project due 20 December" | Sun 20 Dec, all day |
-| "Presentations on 18/12" | Fri 18 Dec, all day |
-| "Quiz tomorrow" | Fri 11 Dec, all day |
-| "Don't forget the deadline" | reminder without date |
-| "Friday quiz is cancelled" | skipped |
+| "Quiz on Friday" | Cum 11 Aralık, tüm gün |
+| "Quiz this Friday at 10:30" | Cum 11 Aralık, 10:30 |
+| "Midterm next Monday, 14:00" | Pzt 14 Aralık, 14:00 |
+| "Final exam is on December 28 at 2 pm" | Pzt 28 Aralık, 14:00 |
+| "Project due 20 December" | Paz 20 Aralık, tüm gün |
+| "Presentations on 18/12" | Cum 18 Aralık, tüm gün |
+| "Quiz tomorrow" | Cum 11 Aralık, tüm gün |
+| "Don't forget the deadline" | tarihsiz hatırlatıcı |
+| "Friday quiz is cancelled" | atlanır |
 
-Rules of thumb: a plain weekday ("Friday") means the *next* one, never today; "next Friday" means Friday of the following week; numeric dates are read as day/month (`--mdy` switches to month/day); all-day items get a 09:00 reminder.
+Temel kurallar: Yalın bir gün adı ("Friday") bir *sonraki* o günü anlatır, hiçbir zaman bugünü değil. "next Friday" bir sonraki haftanın Cuma'sıdır. Sayısal tarihler gün/ay olarak okunur (`--mdy` ay/gün yapar). Tüm gün etkinliklerinin hatırlatıcısı 09:00'a kurulur.
 
-This is keyword matching, not AI. It will occasionally miss an unusual phrasing or pick a wrong date, so glance at what lands in Reminders. Run `--dry-run` to see exactly what it detects.
+Bu yapay zekâ değil, anahtar kelime eşleştirmesidir. Nadiren alışılmadık bir ifadeyi kaçırabilir ya da yanlış tarih seçebilir, bu yüzden Anımsatıcılar'a düşenlere göz at. Neyi yakaladığını tam olarak görmek için `--dry-run` çalıştır.
 
-## Configuration
+## Yapılandırma
 
-| Environment variable | Default | Meaning |
+| Ortam değişkeni | Varsayılan | Anlamı |
 |---|---|---|
-| `CANVAS_URL` | required | e.g. `https://canvas.university.edu` |
-| `CANVAS_TOKEN` | Keychain item `canvas_sync` | your access token |
-| `CANVAS_REMINDERS_LIST` | `Canvas` | Reminders list to add to (created if missing) |
-| `CANVAS_CALENDAR` | `Canvas` | Calendar to add to (created if missing) |
-| `CANVAS_SYNC_DB` | `~/.canvas_sync.db` | where already-added items are remembered |
-| `CANVAS_SYNC_INTERVAL` | `900` | seconds between runs (installer only) |
+| `CANVAS_URL` | zorunlu | örn. `https://canvas.university.edu` |
+| `CANVAS_TOKEN` | Keychain'deki `canvas_sync` kaydı | erişim token'ın |
+| `CANVAS_REMINDERS_LIST` | `Canvas` | eklenecek Anımsatıcılar listesi (yoksa oluşturulur) |
+| `CANVAS_CALENDAR` | `Canvas` | eklenecek Takvim (yoksa oluşturulur) |
+| `CANVAS_SYNC_DB` | `~/.canvas_sync.db` | eklenen öğelerin hatırlandığı dosya |
+| `CANVAS_SYNC_INTERVAL` | `900` | çalışmalar arası saniye (sadece kurulum scripti) |
 
-Flags: `--dry-run`, `--no-announcements`, `--announcement-days N`, `--mdy`.
+Seçenekler: `--dry-run`, `--no-announcements`, `--announcement-days N`, `--mdy`.
 
-## Privacy and security
+## Gizlilik ve güvenlik
 
-- The token is stored in your Keychain, not in a file, and is sent only to your Canvas URL over HTTPS.
-- The script refuses `http://` URLs and refuses to follow pagination links to any other host.
-- Announcement text is only matched against patterns. It is never executed, and titles are passed to AppleScript as arguments, not spliced into code.
-- Never commit your token. `.gitignore` excludes `.env`, `*.db` and logs. If a token ever leaks, delete it in Canvas (Account → Settings) and create a new one.
+- Token Keychain'de saklanır, hiçbir dosyada durmaz ve sadece senin Canvas adresine HTTPS üzerinden gönderilir.
+- Script `http://` adreslerini reddeder ve sayfalama bağlantılarını başka bir sunucuya takip etmez.
+- Duyuru metni sadece desenlerle eşleştirilir, hiçbir zaman çalıştırılmaz. Başlıklar AppleScript'e koda eklenerek değil, argüman olarak geçirilir.
+- Token'ını asla commit'leme. `.gitignore` dosyası `.env`, `*.db` ve logları dışarıda tutar. Bir token sızarsa Canvas'ta sil (Account → Settings) ve yenisini oluştur.
 
-To remove everything: `./uninstall.sh`.
+Her şeyi kaldırmak için: `./uninstall.sh`.
 
-## Troubleshooting
+## Sorun giderme
 
-- **`CERTIFICATE_VERIFY_FAILED`**: Python from python.org does not install certificates by default. Run `/Applications/Python*/Install\ Certificates.command` or `python3 -m pip install certifi` (the script uses certifi automatically when present).
-- **`401`**: wrong or expired token. Create a new one in Canvas.
-- **Nothing appears after install**: check `~/Library/Logs/canvas-reminders.log`, and allow Reminders/Calendar access if macOS asks (System Settings → Privacy & Security → Automation).
-- **Can't create a token**: some schools disable it. Canvas's calendar feed (Calendar → Calendar Feed) can be subscribed to in Calendar.app instead, without this tool.
+- **`CERTIFICATE_VERIFY_FAILED`**: python.org'dan kurulan Python sertifikaları varsayılan olarak yüklemez. `/Applications/Python*/Install\ Certificates.command` komutunu ya da `python3 -m pip install certifi` komutunu çalıştır (certifi varsa script otomatik kullanır).
+- **`401`**: token yanlış ya da süresi dolmuş. Canvas'ta yeni bir tane oluştur.
+- **Kurulumdan sonra hiçbir şey görünmüyor**: `~/Library/Logs/canvas-reminders.log` dosyasına bak. macOS isterse Anımsatıcılar/Takvim erişimine izin ver (Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon).
+- **Token oluşturamıyorum**: bazı okullar bunu kapatır. Bu araç yerine Canvas'ın takvim akışını (Calendar → Calendar Feed) Takvim uygulamasına abone olarak ekleyebilirsin.
 
-## Limitations
+## Sınırlamalar
 
-- If a teacher changes a due date after the item was added, it is not updated.
-- Only announcements and planner items of courses you are enrolled in as a student.
-- Google Classroom support is planned.
+- Bir öğretmen öğe eklendikten sonra bitiş tarihini değiştirirse güncellenmez.
+- Sadece öğrenci olarak kayıtlı olduğun derslerin duyuruları ve planlayıcı öğeleri okunur.
+- Google Classroom desteği planlanıyor.
 
-## Development
+## Geliştirme
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
-## License
+## Lisans
 
 MIT
